@@ -1185,7 +1185,7 @@ class ResultPane(QWidget):
                 return
 
     def _recent(self, n):
-        items = self.history.recent(self.kind, n)
+        items = [e for e in self.history.recent(self.kind, n) if not e.get("agent")]
         if cfg.get("clean_start", True):        # a clean start: only what was made since the app opened
             items = [e for e in items if e.get("created", "") >= SESSION_START]
         return items
@@ -1197,6 +1197,11 @@ class ResultPane(QWidget):
             self.show_entry(items[0]["id"], fade=False)
 
     def _added(self, e):
+        if e.get("agent"):                      # what Claude makes stays in its own place in the gallery
+            return
+        self._added_own(e)
+
+    def _added_own(self, e):
         if e.get("kind") != self.kind:
             return
         self.strip.prepend(e)

@@ -347,9 +347,10 @@ class GalleryPage(QWidget):
         self.nav.customContextMenuRequested.connect(self._nav_menu)
         nv.addWidget(self.nav, 1)
         nv.addWidget(button("New collection", self._new_collection, "Ghost", "plus"))
-        nv.addWidget(button("Find duplicates", self._find_dups, "Ghost", "layers",
-                            "Stacks pictures that look the same in what is open here (a collection, the "
-                            "vault…). Nothing is deleted."))
+        self.dup_btn = button("Find duplicates", self._dup_menu, "Ghost", "layers",
+                              "Stacks pictures that look the same or alike in what is open here (a collection, "
+                              "the vault…). Nothing is deleted.")
+        nv.addWidget(self.dup_btn)
         imp = button("Import…", self._import, "Ghost", "upload",
                      "Bring pictures and videos in from a folder or another app (or drop them onto the gallery)")
         nv.addWidget(imp)
@@ -602,7 +603,8 @@ class GalleryPage(QWidget):
     # ------------------------------------------------------------------ library column
     def _fill_nav(self):
         cur = self.place
-        items = self.history.items
+        agent = [e for e in self.history.items if e.get("agent")]
+        items = [e for e in self.history.items if not e.get("agent")]
         loose = [e for e in items if not self._filed(e)]
         ventries = list(vault.entries) if vault.is_open() else []
         counts = {"all": len(loose), "fav": sum(1 for e in items + ventries if e.get("fav")),
@@ -644,6 +646,15 @@ class GalleryPage(QWidget):
             self.nav.setCurrentItem(it)
         if vault.is_open():
             self._folder_items("vcol:", vault.collections, vault.entries, 14, T.accent().name(), cur)
+        if agent or cur == "agent":
+            head("Agent")
+            it = QListWidgetItem(icons.icon("sparkle", "#A1A1AA", 16), f"Made by Claude   {len(agent)}")
+            it.setData(Qt.ItemDataRole.UserRole, "agent")
+            it.setToolTip("What Claude made through the MCP. It stays here, apart from your own pictures. Move one to "
+                          "your library and it becomes yours")
+            self.nav.addItem(it)
+            if cur == "agent":
+                self.nav.setCurrentItem(it)
         if stores.all_stores():
             head("Drives")
             vis = list(items) + (list(vault.entries) if vault.is_open() else [])
@@ -908,6 +919,8 @@ class GalleryPage(QWidget):
 
     def _in_place(self, e):
         p = self.place
+        if e.get("agent") or p == "agent":      # the agent's results only show in their own place
+            return bool(e.get("agent")) and p == "agent"
         if p.startswith("store:"):
             return (e.get("store") or "pc") == p[6:]
         if p == "vault":
@@ -1883,8 +1896,33 @@ class GalleryPage(QWidget):
         self.fill()
         self._fill_nav()
 
-    def _find_dups(self):
+    def _adopt(self, entries):
+        """Pictures Claude made become yours: into the library, and out of Claude's reach."""
+        for x in entries:
+            self.history.update(x["id"], agent=False)
+        self._fill_nav()
+        self.fill()
+        n = len(entries)
+        self.app.toast(f"{'They are' if n != 1 else 'It is'} in your library now. Claude can't see "
+                       f"{'them' if n != 1 else 'it'} any more.", "ok")
+
+    def _dup_menu(self):
+        """How strict: the same picture only, look-alikes (the same scene drawn again) or loosely alike."""
         from . import dup
+        m = QMenu(self)
+        m.setToolTipsVisible(True)
+        cur = cfg.get("dup_level") or dup.DEFAULT
+        for k in ("same", "alike", "loose"):
+            a = m.addAction(dup.NAMES[k])
+            a.setCheckable(True)
+            a.setChecked(k == cur)
+            a.setToolTip(dup.TIPS[k])
+            a.triggered.connect(lambda _=False, k=k: (cfg.set("dup_level", k), self._find_dups(k)))
+        m.exec(self.dup_btn.mapToGlobal(self.dup_btn.rect().topLeft()) - QPoint(0, m.sizeHint().height()))
+
+    def _find_dups(self, level=None):
+        from . import dup
+        level = level or cfg.get("dup_level") or dup.DEFAULT
         if self._dup_busy:
             return
         scope = self._dup_scope()
@@ -1904,9 +1942,9 @@ class GalleryPage(QWidget):
         def work():
             res = []
             try:
-                res = dup.groups(plain)
+                res = dup.groups(plain, level=level)
                 if locked:                      # vault ones only among themselves, read in memory only
-                    res += dup.groups(locked, load=from_vault)
+                    res += dup.groups(locked, load=from_vault, level=level)
             except Exception:
                 pass
             self._dups_found.emit((scope, res))
@@ -2023,6 +2061,12 @@ class GalleryPage(QWidget):
                         ).triggered.connect(lambda: self.app.delete_vault(sel))
             m.exec(self.grid.mapToGlobal(pos))
             return
+        claude = [x for x in sel if x.get("agent")]
+        if claude:
+            m.addAction(icons.icon("download", "#A1A1AA", 16),
+                        f"Move to my library{f' ({len(claude)})' if len(claude) > 1 else ''}").triggered.connect(
+                lambda: self._adopt(claude))
+            m.addSeparator()
         if not many:
             m.addAction(icons.icon("external", "#A1A1AA", 16), "Open").triggered.connect(lambda: self._open(e))
             m.addAction(icons.icon("refresh", "#A1A1AA", 16), "Reuse settings").triggered.connect(

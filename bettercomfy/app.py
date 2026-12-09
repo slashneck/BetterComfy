@@ -184,6 +184,15 @@ class Window(QMainWindow):
         self.history.refresh_stores()
         self.link = Link()
         self.queue = Queue(self.link, self.history)
+        from .mcp_bridge import Bridge
+        self.bridge = Bridge(self)             # the Claude connection: only listens while it is switched on
+        if cfg.get("mcp_on"):
+            self.bridge.start()
+            try:
+                from . import mcp_connect
+                mcp_connect.renew()
+            except Exception:
+                pass
         from .update_service import UpdateService
         self.updates = UpdateService()
         root = QWidget()
@@ -1524,8 +1533,11 @@ class Window(QMainWindow):
             if self.tray:
                 self.tray.show()
             self._show()
+            if cfg.get("mcp_on"):
+                self.bridge.start()
             return
         self._panicked = True
+        self.bridge.stop()                      # Claude is cut off until the window is back
         self.lock_vault(quiet=True)
         for w in QApplication.topLevelWidgets():
             if w is not self and w.isVisible() and w.isWindow():
@@ -1613,6 +1625,7 @@ class Window(QMainWindow):
         return box.clickedButton() is lose
 
     def _shutdown_cleanup(self):
+        self.bridge.close()
         self._flush_deletes()
         vault.lock()
         drag_out_clear()
@@ -1768,6 +1781,8 @@ def main():
     argv = sys.argv[1:]
     os.environ.setdefault("QT_ENABLE_HIGHDPI_SCALING", "1")
     netlog.start()
+    if getattr(sys, "frozen", False):          # leftovers of an update that had to move files in use aside
+        threading.Thread(target=lambda: updater.remove_moved(os.path.dirname(sys.executable)), daemon=True).start()
     if int(cfg.get("ui_scale") or 100) != 100:
         os.environ["QT_SCALE_FACTOR"] = str(int(cfg.get("ui_scale")) / 100)
     comfy.quiet_errors()

@@ -6,6 +6,17 @@ from .config import VERSION, cfg
 from .widgets import Scroll, button, hrow, label
 
 NOTES = {
+    "1.6.0": [
+        ("Claude connection (beta)", "Claude (Desktop or Code) can make pictures with Better Comfy for you. Switch it "
+                                     "on in Settings, Privacy and press Connect to Claude: that's all. It's off until "
+                                     "you do."),
+        ("Made by Claude", "What Claude makes goes to its own place in the gallery and its own Agent folder. Claude "
+                           "can only see, change and delete those, never your own pictures, prompts, collections or "
+                           "the vault. Move one into a collection and it's yours."),
+        ("Better duplicates", "Find duplicates now also finds the same scene drawn again, like another face angle or "
+                              "other light. Pick how strict: Same picture, Look-alikes or Loosely alike."),
+        ("Smoother updates", "An update no longer gets stuck when a file of Better Comfy is still in use."),
+    ],
     "1.5.1": [
         ("Albums inside albums", "Sub-collections can hold their own now, a few levels deep. Moving a collection from "
                                  "the right click menu puts it exactly where you picked."),

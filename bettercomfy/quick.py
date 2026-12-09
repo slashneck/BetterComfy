@@ -219,3 +219,9 @@ class ConnectionLog(QDialog):
             it = QTreeWidgetItem([netlog.what(r), f"{r['host']}:{r['port']}", str(r["times"]),
                                   time.strftime("%H:%M:%S", time.localtime(r["last"]))])
             self.tree.addTopLevelItem(it)
+        bridge = getattr(getattr(self.parent(), "app", None), "bridge", None)
+        calls = list(bridge.log) if bridge is not None else []
+        if calls:                               # Claude through the MCP: on this PC, through a pipe
+            tools = sorted({t for _s, t in calls})
+            self.tree.addTopLevelItem(QTreeWidgetItem(["Claude (MCP), this PC", ", ".join(tools)[:60], str(len(calls)),
+                                                       time.strftime("%H:%M:%S", time.localtime(calls[-1][0]))]))

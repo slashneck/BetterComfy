@@ -7,7 +7,7 @@ import sys
 
 APP_NAME = "Better Comfy"
 APP_ID = "BetterComfy"
-VERSION = "1.5.1"
+VERSION = "1.6.0"
 REPO = "slashneck/BetterComfy"
 REPO_URL = "https://github.com/" + REPO
 
@@ -97,6 +97,8 @@ DEFAULTS = {
     "ui_mode": "dark",                # dark or light
     "backdrop": "dots",               # the moving background: none, dots, cloud, code or art:<picture>
     "move_dir": "",
+    "mcp_on": False,                  # the Claude connection (MCP): off until switched on in Settings, Privacy
+    "dup_level": "alike",             # Find duplicates: same, alike or loose
     "seen_version": "",               # the version whose What's new was shown
     "panic_key": "",                  # the key combination that hides the app and locks the vault
     "ui_scale": 100,                  # size of the whole interface, in percent (applies at the next start)

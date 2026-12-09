@@ -127,6 +127,12 @@ actions can be undone for a few seconds. A panic key hides the app and locks the
 everything the app connected to since it opened. Light mode, moving backgrounds, an interface size setting, one-zip backups. Pictures you put in
 `Pictures\Better Comfy\Dot art` show up as Dot art backgrounds: the picture made of slowly drifting particles.
 
+**Claude connection (beta).** Let Claude (Desktop or Code) make pictures for you: switch it on in Settings, Privacy and
+press Connect to Claude, which adds Better Comfy to Claude by itself. Claude can then pick models and LoRAs, queue
+pictures and look at the results. What it makes lands in its own Made by Claude place and Agent folder, and it can
+only see, change and delete those: your own pictures, prompts, collections and the vault stay out of its reach. It is
+off until you switch it on, the panic key cuts it off, and every use shows in the connection log.
+
 ## What you need
 
 - Windows 10 or 11, 64 bit, and a graphics card that runs ComfyUI.
@@ -169,6 +175,10 @@ when you press Fetch, to talk to Civitai while the Market is open, and to fetch 
 GitHub and its models from Hugging Face if you choose to install it. Covers you see in the Market stay in memory and
 are never saved. A Civitai API key, if you add one, is kept encrypted for your Windows account and only sent to Civitai
 with downloads. The prompt helper itself runs on your PC.
+
+The Claude connection is off until you switch it on. Claude talks to Better Comfy on your PC through a private
+connection that only your Windows account can open. Like anything in a chat with Claude, what Claude asks for and the
+pictures it looks at go to Claude as part of that chat: only the pictures it made itself, never your own.
 
 ## Building
 

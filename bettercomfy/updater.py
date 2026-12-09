@@ -148,6 +148,44 @@ def _retry(fn, tries=40):
             time.sleep(0.25)           # antivirus or the closing app still holding the file
 
 
+MOVED = ".bc-old-"                     # a file that was in use during an update, moved aside to be deleted later
+
+
+def _aside(path):
+    """Windows can't overwrite or delete a program that is running (for example the Claude connection helper), but it
+    can rename it: the old file steps aside and goes the next time nothing uses it."""
+    import uuid
+    os.replace(path, path + MOVED + uuid.uuid4().hex[:6])
+
+
+def _put(src, to):
+    try:
+        _retry(lambda: shutil.copyfile(src, to), tries=8)
+    except OSError:
+        if not os.path.exists(to):
+            raise
+        _aside(to)
+        shutil.copyfile(src, to)
+
+
+def _drop(path):
+    try:
+        _retry(lambda: os.remove(path), tries=8)
+    except OSError:
+        _aside(path)
+
+
+def remove_moved(root):
+    """Files an update had to move aside: gone once nothing holds them any more."""
+    for r, _dirs, files in os.walk(root):
+        for f in files:
+            if MOVED in f:
+                try:
+                    os.remove(os.path.join(r, f))
+                except OSError:
+                    pass
+
+
 def remove_empty_dirs(root):
     for r, dirs, files in sorted(os.walk(root), key=lambda x: -len(x[0])):
         if r != root and not os.listdir(r):
@@ -168,17 +206,18 @@ def apply_update(target, pid, restart=True):
             time.sleep(0.3)
         if not os.path.isfile(os.path.join(target, MANIFEST)):
             raise RuntimeError("That folder isn't an installed copy of Better Comfy")
+        remove_moved(target)
         new, old = read_manifest(src), read_manifest(target)
         newl = {x.lower() for x in new}
         for rel in old:
             if rel.lower() not in newl:
                 p = os.path.join(target, rel)
                 if os.path.isfile(p):
-                    _retry(lambda p=p: os.remove(p))
+                    _drop(p)
         for rel in new:
             to = os.path.join(target, rel)
             os.makedirs(os.path.dirname(to), exist_ok=True)
-            _retry(lambda rel=rel, to=to: shutil.copyfile(os.path.join(src, rel), to))
+            _put(os.path.join(src, rel), to)
         shutil.copyfile(os.path.join(src, MANIFEST), os.path.join(target, MANIFEST))
         remove_empty_dirs(target)
         installation.refresh_uninstall_entry(target)

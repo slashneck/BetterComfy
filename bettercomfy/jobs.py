@@ -20,8 +20,10 @@ from .config import BASE, cfg
 _FILE = os.path.join(BASE, "queue.json")
 
 
-def _out_dir(kind):
+def _out_dir(kind, p=None):
     d = cfg.get("image_dir" if kind == "image" else "video_dir")
+    if p and p.get("agent"):
+        d = os.path.join(d, "Agent")           # what an agent (Claude through the MCP) makes: a folder of its own
     if cfg.get("date_folders"):
         d = os.path.join(d, time.strftime("%Y-%m-%d"))
     os.makedirs(d, exist_ok=True)
@@ -372,7 +374,7 @@ def _run_image(ctx, job, c, p, op, src, lists, private, trail):
                 trail.temp(f)
             stamp = time.strftime("%H%M%S")
             suffix = {"upscale": "_up", "inpaint": "_edit"}.get(op, "")
-            path = media.unique(os.path.join(_out_dir("image"), f"BC_{stamp}_{seed}{suffix}.png"))
+            path = media.unique(os.path.join(_out_dir("image", p), f"BC_{stamp}_{seed}{suffix}.png"))
             meta = {"steps": plan["steps"], "sampler": plan["sampler"], "scheduler": plan["scheduler"], "cfg": plan["cfg"],
                     "seed": seed, "w": plan["final_w"], "h": plan["final_h"], "model": q.get("ckpt"),
                     "loras": [lo["file"] for lo in q.get("loras") or [] if lo.get("on", True) and lo.get("file")]}
@@ -529,7 +531,7 @@ def _run_video(ctx, job, c, p, mode, private, trail):
             ctx.output(dict(e, _item=v, vault=True))
             ctx.item(v, "done")
             continue
-        path = media.unique(os.path.join(_out_dir("video"), f"BC_{stamp}_{seed}.{fmt}"))
+        path = media.unique(os.path.join(_out_dir("video", p), f"BC_{stamp}_{seed}.{fmt}"))
         media.write_video(frames, fps, path, fmt, int(p.get("crf", 16)))
         if cfg.get("clean_copies"):
             from .export import clean_copy
@@ -871,6 +873,8 @@ class Queue(QObject):
             self._made += 1
             self.output.emit(jid, entry)
             return
+        if j is not None and (j.get("params") or {}).get("agent"):
+            entry["agent"] = True               # only the MCP sets this: it keeps the agent's results apart
         e = self.history.add(entry)
         if j is not None:
             j["outputs"].append(e["id"])

@@ -4,7 +4,7 @@ import threading
 
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QPixmap
-from PySide6.QtWidgets import QCheckBox, QColorDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, \
+from PySide6.QtWidgets import QApplication, QCheckBox, QColorDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, \
     QPushButton, QSizePolicy, QSpinBox, QVBoxLayout, QWidget
 
 from . import comfy, icons, system, theme as T
@@ -267,6 +267,20 @@ class SettingsPage(QWidget):
                     "Works everywhere, even in a game: hides Better Comfy and locks the vault. Press it again to bring "
                     "the window back.", label_w=90))
         c.add(hrow(button("Connection log…", lambda: ConnectionLog(self).exec(), "Ghost", "info"), None))
+        # the Claude connection (MCP)
+        self.mcp_row = ToggleRow("Claude connection", "Lets Claude (Desktop or Code) make pictures here. What it makes "
+                                                      "goes to its own Made by Claude place and folder, and it can only "
+                                                      "see, change and delete those, never your own pictures, prompts, "
+                                                      "collections or the vault. Pictures it looks at are sent to "
+                                                      "Claude as part of the chat.",
+                                 cfg.get("mcp_on", False), self._mcp_on)
+        c.add(self.mcp_row)
+        self.mcp_btn = button("Connect to Claude", self._mcp_connect, "Ghost", "external")
+        self.mcp_copy = button("Copy line for Claude Code", self._mcp_copy, "Ghost", "copy",
+                               "Claude Code's command line tool wasn't found: paste this line in a terminal instead")
+        self.mcp_note = label("", "Faint", wrap=True)
+        c.add(hrow(self.mcp_btn, self.mcp_copy, None, spacing=6), self.mcp_note)
+        self._mcp_ui()
         self.pc_report = label("", None, wrap=True)
         self.pc_report.setTextFormat(Qt.TextFormat.RichText)
         self.pc_check = button("Check again", self._check_pc, "Ghost", "refresh")
@@ -1194,6 +1208,47 @@ class SettingsPage(QWidget):
             self.panic_edit.setText(cfg.get("panic_key") or "")
             self.app.global_key.bind(cfg.get("panic_key") or "")
             self.app.toast("That one can't be used: add Ctrl, Alt or Shift, or another program already has it.", "warn")
+
+    # ---- the Claude connection
+    def _mcp_on(self, v):
+        cfg.set("mcp_on", bool(v))
+        (self.app.bridge.start if v else self.app.bridge.stop)()
+        self._mcp_ui()
+
+    def _mcp_ui(self):
+        from . import mcp_connect as M
+        on = bool(cfg.get("mcp_on"))
+        linked = M.connected()
+        self.mcp_btn.setText("Disconnect from Claude" if linked else "Connect to Claude")
+        self.mcp_copy.setVisible(False)          # the button reaches Claude Code by itself now
+        self.mcp_note.setText(("Connected to Claude. Start a new chat or session to use it. " if linked else "") +
+                              ("Listening: Claude can use it while Better Comfy is open." if on else
+                               "Switched off: Claude gets told to ask you to switch it on."))
+
+    def _mcp_connect(self):
+        from . import mcp_connect as M
+        if M.connected():
+            M.disconnect()
+            self.app.toast("Taken out of Claude. Restart Claude to see it gone.", "ok")
+            self._mcp_ui()
+            return
+        if not cfg.get("mcp_on"):
+            self.mcp_row.set(True)
+            self._mcp_on(True)
+        done, bad = M.connect()
+        if done:
+            self.app.toast(f"Added to {' and '.join(done)}. Restart Claude once and Better Comfy is in its list of "
+                           "connections.", "ok")
+        elif not bad:
+            self.app.toast("Claude Desktop wasn't found on this PC. For Claude Code, use Copy line.", "warn")
+        for b in bad:
+            self.app.toast(b, "warn")
+        self._mcp_ui()
+
+    def _mcp_copy(self):
+        from . import mcp_connect as M
+        QApplication.clipboard().setText(M.code_line())
+        self.app.toast("Copied. Paste it into a terminal once, and Claude Code knows Better Comfy.", "ok")
 
     def _panic_clear(self):
         self.panic_edit.clear()

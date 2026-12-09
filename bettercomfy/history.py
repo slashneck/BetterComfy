@@ -254,6 +254,8 @@ class History(QObject):
             if e is None:
                 continue
             cols = list(e.get("cols") or [])
+            if on and e.get("agent"):
+                self.update(eid, agent=False)   # one of Claude's into your collection: yours now, out of its reach
             if on and cid not in cols:
                 cols.append(cid)
             elif not on and cid in cols:
